@@ -96,20 +96,22 @@ async function getPublicIp(): Promise<{ ip: string; provider: string; location: 
       ip = trimmed;
     }
 
-    // Get provider info
+    // Get provider and location info via benix API (IP2Location)
     if (ip !== 'Unknown') {
       try {
-        const info = await exec(`curl -s -m 5 "http://ip-api.com/json/${ip}" 2>/dev/null`);
+        const info = await exec(`curl -s -m 5 "https://api.benix.app/api/ip/${ip}" 2>/dev/null`);
         const json = JSON.parse(info);
-        provider = json.org || json.isp || 'Unknown';
-        location = [json.city, json.regionName, json.country].filter(Boolean).join(', ') || 'Unknown';
+        if (json && json.location) {
+          location = json.location;
+          provider = json.provider || 'Unknown';
+        }
       } catch {
-        // Try ipinfo.io as fallback
+        // Fallback: try ip-api.com
         try {
-          const info = await exec(`curl -s -m 5 "https://ipinfo.io/${ip}/json" 2>/dev/null`);
+          const info = await exec(`curl -s -m 5 "http://ip-api.com/json/${ip}" 2>/dev/null`);
           const json = JSON.parse(info);
-          provider = json.org || 'Unknown';
-          location = [json.city, json.region, json.country].filter(Boolean).join(', ') || 'Unknown';
+          provider = json.org || json.isp || 'Unknown';
+          location = [json.city, json.regionName, json.country].filter(Boolean).join(', ') || 'Unknown';
         } catch {}
       }
     }
