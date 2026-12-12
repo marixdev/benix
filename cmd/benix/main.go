@@ -46,7 +46,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	outFile := flags.String("output", "", "save JSON to a new file")
 	format := flags.Bool("json", false, "write JSON to stdout")
 	showVersion := flags.Bool("version", false, "print version")
-	api := flags.String("api", "https://api.benix.app", "report API base URL")
+	api := flags.String("api", "https://benix.app", "report API base URL")
 	budget := flags.Int64("network-mib", 8, "maximum download MiB per endpoint (1–128)")
 	var upload, unlisted, quiet bool
 	flags.BoolVar(&upload, "upload", false, "submit a public report")
