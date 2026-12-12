@@ -5,28 +5,59 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{if .Entry}}Benchmark report · {{end}}Benix</title>
 <style>
-:root{color-scheme:light dark;font:16px/1.55 system-ui}body{margin:auto;padding:1.5rem;max-width:64rem}header{border-bottom:1px solid GrayText;padding-bottom:.8rem}header a{font-weight:750;text-decoration:none;color:inherit}h1{line-height:1.15}a{color:LinkText}dl{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr;gap:.45rem;margin:1rem 0}dd{margin:0;overflow-wrap:anywhere}.metrics{list-style:none;padding:0}.metrics li{border-top:1px solid GrayText;padding:.7rem 0;overflow-wrap:anywhere}.metrics small{display:block;color:GrayText}.metrics strong{margin-right:.6rem}code{overflow-wrap:anywhere}
+:root{color-scheme:dark;--bg:#0b1019;--panel:#121b2a;--line:#25334a;--text:#f0f5ff;--muted:#a1b1ca;--blue:#a0bdff;--mint:#7ce5cd;font:16px/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172744,transparent 43rem),var(--bg);color:var(--text)}a{color:var(--blue);text-underline-offset:.22em}a:focus-visible{outline:2px solid var(--mint);outline-offset:4px}header{border-bottom:1px solid var(--line);background:#0b1019cc}.nav,main,footer{max-width:72rem;margin:auto;padding-inline:clamp(1rem,4vw,2.5rem)}.nav{min-height:4rem;display:flex;align-items:center;justify-content:space-between;gap:1rem}.brand{display:flex;align-items:center;gap:.7rem;color:var(--text);font-weight:820;font-size:1.2rem;text-decoration:none}.mark{display:grid;place-items:center;width:2rem;height:2rem;border-radius:.6rem;background:var(--mint);color:#092329;font-family:ui-monospace,monospace}.nav>a:last-child{font-size:.875rem}main{padding-block:clamp(1.5rem,5vw,4rem)}h1,h2,p{margin:0}h1{line-height:1.1;font-size:clamp(2.1rem,5vw,4rem);letter-spacing:-.055em;overflow-wrap:anywhere}h2{font-size:1.16rem;letter-spacing:-.02em}.intro{padding:clamp(1.25rem,4vw,2.5rem);background:linear-gradient(122deg,#1b2d48,#121b2a 70%);border:1px solid #344963;border-radius:1.15rem}.eyebrow{color:var(--mint);font-size:.78rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;margin-bottom:.6rem}.subtitle,.hint{color:var(--muted);margin-top:.65rem}.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1.25rem}.btn{display:inline-flex;align-items:center;padding:.6rem .9rem;border:1px solid #405677;border-radius:.55rem;color:var(--text);font-weight:650;text-decoration:none}.primary{background:var(--mint);border-color:var(--mint);color:#092329}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;margin:1rem 0 1.5rem}.stat,.panel,.report-row{background:var(--panel);border:1px solid var(--line);border-radius:.8rem}.stat{padding:.8rem 1rem;margin:0}.stat dt,.panel small{color:var(--muted);font-size:.8rem}.stat dd{margin:0;font-size:1.25rem;font-weight:720;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.panel{overflow:hidden;min-width:0}.full{grid-column:1/-1}.panel h2{padding:.9rem 1rem;border-bottom:1px solid var(--line)}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}th,td{padding:.65rem 1rem;vertical-align:top;overflow-wrap:anywhere}thead th{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.07em}th:last-child,td:last-child{width:30%;text-align:right}tbody tr+tr{border-top:1px solid var(--line)}tbody td:first-child{font-weight:620}td small{display:block;font-weight:400;margin-top:.15rem}td:last-child{font-family:ui-monospace,monospace;color:var(--mint);font-variant-numeric:tabular-nums}.error{color:#ffb3aa}footer{padding-block:1.2rem 2rem;color:var(--muted);font-size:.85rem}.section{margin-top:1.75rem}.reports{display:grid;gap:.55rem;margin:.8rem 0 0;padding:0;list-style:none}.report-row{padding:.75rem 1rem;display:flex;justify-content:space-between;gap:.7rem;flex-wrap:wrap;overflow-wrap:anywhere}.report-row time{color:var(--muted);font-size:.85rem}.commands{display:grid;gap:.6rem;margin:1rem 0}.commands code{padding:.7rem 1rem;border:1px solid var(--line);border-radius:.55rem;background:#0b1322;overflow-wrap:anywhere}.tag{display:inline-block;border:1px solid #3f5472;border-radius:2rem;padding:.02rem .55rem;margin-left:.35rem;font-size:.78rem}
+@media(max-width:650px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:.6rem .75rem}th:last-child,td:last-child{width:36%}.nav{min-height:3.5rem}}
 </style>
 </head>
 <body>
-<header><a href="/">Benix</a></header>
+<header><nav class="nav" aria-label="Main navigation"><a class="brand" href="/"><span class="mark" aria-hidden="true">B</span>Benix</a><a href="https://github.com/marixdev/benix/releases">Download CLI</a></nav></header>
 <main>
 {{if .Entry}}
-<h1>Benchmark report</h1>
 {{with .Entry}}
-<p>{{.Report.System.OS}} · {{.Report.System.Arch}} · {{.Report.Profile}}{{if .Unlisted}} · Unlisted{{end}}</p>
-<dl><dt>Benix version</dt><dd>{{.Report.Version}}</dd><dt>CPU workers</dt><dd>{{.Report.System.Workers}}</dd><dt>Measured at</dt><dd>{{.Report.At.Format "2006-01-02 15:04:05 UTC"}}</dd></dl>
-<ul class="metrics">{{range .Report.Metrics}}<li><strong>{{.Name}}</strong>{{if .Error}}{{.Error}}{{else}}{{printf "%.2f" .Value}} {{.Unit}}{{end}}<small>{{.Group}}{{if .Method}} · {{.Method}}{{end}}</small></li>{{end}}</ul>
-<p><a href="/api/v2/reports/{{.ID}}">View JSON</a></p>
+<section class="intro">
+<p class="eyebrow">Benchmark report</p>
+<h1>{{.Report.System.OS}}</h1>
+<p class="subtitle">{{.Report.System.Arch}} · Benix {{.Report.Version}} · <time datetime="{{.Report.At.Format "2006-01-02T15:04:05Z07:00"}}">{{.Report.At.UTC.Format "2006-01-02 15:04 UTC"}}</time>{{if .Unlisted}} <span class="tag">Unlisted</span>{{end}}</p>
+<div class="actions"><a class="btn" href="/api/v2/reports/{{.ID}}">View JSON</a></div>
+</section>
+<dl class="stats">
+<div class="stat"><dt>Logical CPUs</dt><dd>{{.Report.System.CPUs}}</dd></div>
+<div class="stat"><dt>CPU workers</dt><dd>{{.Report.System.Workers}}</dd></div>
+<div class="stat"><dt>Memory</dt><dd>{{memory .Report.System.Memory}}</dd></div>
+<div class="stat"><dt>Profile</dt><dd>{{.Report.Profile}}</dd></div>
+</dl>
+<div class="grid">
+{{range groups .Report.Metrics}}
+<section class="panel{{if eq .Key "network"}} full{{end}}">
+<h2>{{.Title}}</h2>
+<div class="table-wrap">
+<table aria-label="{{.Title}} measurements">
+<thead><tr><th scope="col">Measurement</th><th scope="col">Result</th></tr></thead>
+<tbody>{{range .Metrics}}<tr><td>{{.Name}}{{if .Method}}<small>{{.Method}}</small>{{end}}</td><td>{{if .Error}}<span class="error">{{.Error}}</span>{{else}}{{measure .}}{{end}}</td></tr>{{end}}</tbody>
+</table>
+</div>
+</section>
+{{end}}
+</div>
 {{end}}
 {{else}}
+<section class="intro">
 <h1>Benchmark your VPS</h1>
-<p>Run Benix to measure CPU, memory, disk and network. Choose <code>--upload</code> to share a report.</p>
-<p><a href="https://github.com/marixdev/benix/releases">Download Benix</a></p>
-<h2>Recent public reports</h2>
-{{if .Items}}<ul>{{range .Items}}<li><a href="/r/{{.ID}}">{{.Report.System.OS}} · {{.Report.System.Arch}} · {{.Report.Profile}}</a></li>{{end}}</ul>{{else}}<p>No reports yet.</p>{{end}}
-{{with .Partners}}<h2>Partners</h2><ul>{{range .}}<li><a href="{{.URL}}" rel="sponsored">{{.Name}}</a></li>{{end}}</ul>{{end}}
+<p class="subtitle">Measure CPU, memory, disk and network. Share a report when you’re ready.</p>
+<div class="actions"><a class="btn primary" href="https://github.com/marixdev/benix/releases">Download Benix</a><a class="btn" href="https://github.com/marixdev/benix#build-and-run">Documentation</a></div>
+</section>
+<section class="section" aria-labelledby="run-title"><h2 id="run-title">Run a benchmark</h2>
+<div class="commands"><code>./benix</code><code>./benix --api {{.Origin}} --upload</code></div>
+<p class="hint">The first command keeps the result on your machine. The second creates a public report.</p>
+</section>
+<section class="section" aria-labelledby="reports-title">
+<h2 id="reports-title">Recent public reports</h2>
+{{if .Items}}<ul class="reports">{{range .Items}}<li class="report-row"><a href="/r/{{.ID}}">{{.Report.System.OS}} · {{.Report.System.Arch}} · {{.Report.Profile}}</a><time datetime="{{.Report.At.Format "2006-01-02T15:04:05Z07:00"}}">{{.Report.At.UTC.Format "2006-01-02 15:04 UTC"}}</time></li>{{end}}</ul>{{else}}<p class="hint">No public reports yet.</p>{{end}}
+</section>
+{{with .Partners}}<section class="section"><h2>Partners</h2><ul class="reports">{{range .}}<li class="report-row"><a href="{{.URL}}" rel="sponsored">{{.Name}}</a></li>{{end}}</ul></section>{{end}}
 {{end}}
 </main>
+<footer>Benix · VPS benchmarks</footer>
 </body>
 </html>
