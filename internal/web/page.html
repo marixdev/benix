@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{if .Entry}}Benchmark report · {{end}}Benix</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.55 system-ui}body{margin:auto;padding:1.5rem;max-width:64rem}header{border-bottom:1px solid GrayText;padding-bottom:.8rem}header a{font-weight:750;text-decoration:none;color:inherit}h1{line-height:1.15}a{color:LinkText}dl{display:grid;grid-template-columns:minmax(8rem,1fr) 2fr;gap:.45rem;margin:1rem 0}dd{margin:0;overflow-wrap:anywhere}.metrics{list-style:none;padding:0}.metrics li{border-top:1px solid GrayText;padding:.7rem 0;overflow-wrap:anywhere}.metrics small{display:block;color:GrayText}.metrics strong{margin-right:.6rem}code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><a href="/">Benix</a></header>
+<main>
+{{if .Entry}}
+<h1>Benchmark report</h1>
+{{with .Entry}}
+<p>{{.Report.System.OS}} · {{.Report.System.Arch}} · {{.Report.Profile}}{{if .Unlisted}} · Unlisted{{end}}</p>
+<dl><dt>Benix version</dt><dd>{{.Report.Version}}</dd><dt>CPU workers</dt><dd>{{.Report.System.Workers}}</dd><dt>Measured at</dt><dd>{{.Report.At.Format "2006-01-02 15:04:05 UTC"}}</dd></dl>
+<ul class="metrics">{{range .Report.Metrics}}<li><strong>{{.Name}}</strong>{{if .Error}}{{.Error}}{{else}}{{printf "%.2f" .Value}} {{.Unit}}{{end}}<small>{{.Group}}{{if .Method}} · {{.Method}}{{end}}</small></li>{{end}}</ul>
+<p><a href="/api/v2/reports/{{.ID}}">View JSON</a></p>
+{{end}}
+{{else}}
+<h1>Benchmark your VPS</h1>
+<p>Run Benix to measure CPU, memory, disk and network. Choose <code>--upload</code> to share a report.</p>
+<p><a href="https://github.com/marixdev/benix/releases">Download Benix</a></p>
+<h2>Recent public reports</h2>
+{{if .Items}}<ul>{{range .Items}}<li><a href="/r/{{.ID}}">{{.Report.System.OS}} · {{.Report.System.Arch}} · {{.Report.Profile}}</a></li>{{end}}</ul>{{else}}<p>No reports yet.</p>{{end}}
+{{with .Partners}}<h2>Partners</h2><ul>{{range .}}<li><a href="{{.URL}}" rel="sponsored">{{.Name}}</a></li>{{end}}</ul>{{end}}
+{{end}}
+</main>
+</body>
+</html>
