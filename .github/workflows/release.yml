@@ -2,7 +2,7 @@ name: Benix Go
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "release/v2.*"]
     tags: ["v2.*"]
   pull_request:
 
@@ -25,20 +25,35 @@ jobs:
             GOARCH=$arch go build ./cmd/...
           done
   release:
-    if: startsWith(github.ref, 'refs/tags/v2.')
+    if: startsWith(github.ref, 'refs/tags/v2.') || startsWith(github.ref, 'refs/heads/release/v2.')
     needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build Linux release binaries
+      - name: Resolve release tag
+        id: version
         run: |
           set -eu
-          version="${GITHUB_REF_NAME#v}"
+          tag="${GITHUB_REF_NAME#release/}"
+          [[ "$tag" =~ ^v2\.[0-9]+\.[0-9]+$ ]]
+          if [ "$GITHUB_REF_TYPE" = branch ]; then
+            git fetch origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          fi
+          printf 'tag=%s\nversion=%s\n' "$tag" "${tag#v}" >> "$GITHUB_OUTPUT"
+      - name: Build Linux release binaries
+        env:
+          BENIX_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          version="$BENIX_VERSION"
           mkdir dist
           export CGO_ENABLED=0 GOOS=linux
           for arch in amd64 arm64; do
@@ -48,5 +63,7 @@ jobs:
           (cd dist && sha256sum benix-* > SHA256SUMS)
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: dist/*
           fail_on_unmatched_files: true
