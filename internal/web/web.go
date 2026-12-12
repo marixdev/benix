@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"io"
 	"math"
@@ -25,12 +26,64 @@ import (
 //go:embed page.html
 var pageHTML string
 
-var page = template.Must(template.New("page").Parse(pageHTML))
+var page = template.Must(template.New("page").Funcs(template.FuncMap{
+	"groups":  groupMetrics,
+	"measure": formatMetric,
+	"memory":  formatMemory,
+}).Parse(pageHTML))
 
 type pageData struct {
+	Origin   string
 	Items    []entry
 	Entry    *entry
 	Partners []partner
+}
+
+type metricGroup struct {
+	Key     string
+	Title   string
+	Metrics []report.Metric
+}
+
+func groupMetrics(metrics []report.Metric) []metricGroup {
+	groups := []metricGroup{
+		{Key: "cpu", Title: "Processor"},
+		{Key: "memory", Title: "Memory"},
+		{Key: "disk", Title: "Storage"},
+		{Key: "network", Title: "Network"},
+	}
+	for _, m := range metrics {
+		for i := range groups {
+			if groups[i].Key == m.Group {
+				groups[i].Metrics = append(groups[i].Metrics, m)
+				break
+			}
+		}
+	}
+	visible := groups[:0]
+	for _, group := range groups {
+		if len(group.Metrics) != 0 {
+			visible = append(visible, group)
+		}
+	}
+	return visible
+}
+
+func formatMetric(m report.Metric) string {
+	if m.Group == "network" && m.Unit == "B/s" {
+		return fmt.Sprintf("%.2f Mbps", m.Value*8/1_000_000)
+	}
+	return fmt.Sprintf("%.2f %s", m.Value, m.Unit)
+}
+
+func formatMemory(bytes uint64) string {
+	if bytes == 0 {
+		return "—"
+	}
+	if bytes < 1<<30 {
+		return fmt.Sprintf("%.0f MiB", float64(bytes)/(1<<20))
+	}
+	return fmt.Sprintf("%.2f GiB", float64(bytes)/(1<<30))
 }
 
 var validID = regexp.MustCompile("^[a-f0-9]{32}$")
@@ -236,7 +289,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load partners", 500)
 		return
 	}
-	page.Execute(w, pageData{Items: items, Partners: partners})
+	page.Execute(w, pageData{Origin: s.origin, Items: items, Partners: partners})
 }
 
 func (s *Server) details(w http.ResponseWriter, r *http.Request) {
