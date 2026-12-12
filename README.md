@@ -32,7 +32,7 @@ mkdir -m 700 benix-state
 ./dist/benix --api http://127.0.0.1:3001 --upload --private
 ```
 
-The server listens on loopback by default. To publish it, terminate TLS at a reverse proxy and pass the final website URL as `--origin`. Apply request-rate limits at the proxy for the report submission route. Point CLI users at that deployment with `--api` until the default endpoint is serving the v2 API.
+The server listens on loopback by default. To publish it, terminate TLS at a reverse proxy and pass the final website URL as `--origin`. Apply request-rate limits at the proxy for the report submission route. In production, set `--origin https://benix.app` and route the website and `/api/v2/` through the same HTTPS virtual host to this process. The CLI defaults to `https://benix.app`. Use `--api` to select a different deployment.
 
 `--upload` shares a report publicly. With `--private`, the report is unlisted and anyone with its URL can read it. A locally stored report requires no server.
 
