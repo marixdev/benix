@@ -105,8 +105,15 @@ func automaticNetwork(ctx context.Context, limit int64) []report.NetworkPoint {
 		probeNetworkPoint(ctx, client, "Cloudflare", "", "https://speed.cloudflare.com/__down?bytes="+strconv.FormatInt(limit, 10), "https://speed.cloudflare.com/__up", limit, false),
 	}
 	used := make(map[string]bool)
-	for _, candidate := range found {
-		if candidate == nil || ctx.Err() != nil {
+	for i, candidate := range found {
+		if candidate == nil {
+			points = append(points, report.NetworkPoint{
+				Server: "Speedtest directory", Location: regions[i],
+				Method: "HTTP", Error: "no usable HTTPS server returned for this region",
+			})
+			continue
+		}
+		if ctx.Err() != nil {
 			continue
 		}
 		target, _ := url.Parse(candidate.URL)
@@ -133,7 +140,7 @@ func automaticNetwork(ctx context.Context, limit int64) []report.NetworkPoint {
 }
 
 func probeNetworkPoint(ctx context.Context, client *http.Client, name, location, download, upload string, limit int64, multipart bool) report.NetworkPoint {
-	point := report.NetworkPoint{Server: name, Location: location}
+	point := report.NetworkPoint{Server: name, Location: location, Method: "HTTP · time to response headers"}
 	var failed []string
 	for _, m := range networkWith(ctx, download, limit, client) {
 		switch {

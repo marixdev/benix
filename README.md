@@ -47,6 +47,20 @@ servers in supported regions. The output separates the measurements by endpoint.
 Download and upload are bounded by `--network-mib` (automatic uploads are capped at
 2 MiB per endpoint). Latency is HTTP time to response headers. Discovery failure
 or an unsupported upload is shown as missing data, with errors where available.
+For a YABS-style TCP throughput measurement, install `iperf3` and pass an
+iperf3 endpoint you have permission to test:
+
+```sh
+benix --only network --iperf3 server.example.net:5201 --json
+```
+
+The CLI measures eight TCP streams over ten seconds per direction, runs upload
+and download sequentially, and records receiver throughput. Use an IPv4 address
+or a bracketed IPv6 address to compare the same address family as a YABS run.
+The TCP test does not measure latency. The HTTP payload limit does not apply to
+iperf3. At 1 Gbps in both directions, one endpoint can transfer about 2.5 GB.
+Results stay local unless `--upload` is supplied.
+
 Use `--provider` and `--location` to add labels to a report.
 
 ## V1 web frontend

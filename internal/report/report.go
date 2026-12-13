@@ -17,6 +17,7 @@ type Report struct {
 }
 
 type NetworkPoint struct {
+	Method   string   `json:"method,omitempty"`
 	Server   string   `json:"server"`
 	Location string   `json:"location,omitempty"`
 	Download *float64 `json:"download_bps,omitempty"`

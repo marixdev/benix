@@ -165,7 +165,7 @@ func validReport(r report.Report) bool {
 		return false
 	}
 	for _, point := range r.Network {
-		if point.Server == "" || len(point.Server) > 160 || len(point.Location) > 160 || len(point.Error) > 256 {
+		if point.Server == "" || len(point.Server) > 160 || len(point.Location) > 160 || len(point.Error) > 256 || len(point.Method) > 120 {
 			return false
 		}
 		for _, value := range []*float64{point.Download, point.Upload, point.Latency} {

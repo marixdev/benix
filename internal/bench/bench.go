@@ -30,6 +30,8 @@ type Options struct {
 	Profile, Directory string
 	Network            []string
 	NetworkAuto        bool
+	IperfTargets       []string
+	IperfBinary        string
 	UseFio             bool
 	Only               string
 	NetworkBytes       int64
@@ -159,9 +161,16 @@ func Run(ctx context.Context, version string, o Options) report.Report {
 		r.Metrics = append(r.Metrics, disk(ctx, o.Directory, budget, o.UseFio)...)
 	}
 	if o.Only == "" || o.Only == "network" {
+		for _, target := range o.IperfTargets {
+			if ctx.Err() != nil {
+				break
+			}
+			r.Network = append(r.Network, iperfPoint(ctx, o.IperfBinary, target))
+		}
 		if o.NetworkAuto && ctx.Err() == nil {
-			r.Network = automaticNetwork(ctx, o.NetworkBytes)
-			for _, point := range r.Network {
+			points := automaticNetwork(ctx, o.NetworkBytes)
+			r.Network = append(r.Network, points...)
+			for _, point := range points {
 				if point.Error == "" {
 					continue
 				}
