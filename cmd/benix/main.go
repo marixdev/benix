@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	profile := flags.String("profile", "quick", "quick or full")
 	only := flags.String("only", "", "run only cpu, memory, disk or network")
 	dir := flags.String("disk-dir", ".", "directory for the temporary disk test file")
-	fio := flags.Bool("fio", false, "run optional direct-I/O random read using installed fio")
+	fio := flags.Bool("fio", false, "run detailed direct-I/O disk benchmarks using installed fio")
 	outFile := flags.String("output", "", "save JSON to a new file")
 	format := flags.Bool("json", false, "write JSON to stdout")
 	showVersion := flags.Bool("version", false, "print version")

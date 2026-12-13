@@ -21,7 +21,9 @@ The default run performs the CPU, memory and disk benchmarks and prints its resu
 ./dist/benix --only disk --fio --disk-dir /path/to/volume
 ```
 
-The CPU test measures SHA-256 with one worker and with the available Go worker count. Memory results include the buffer size. Sequential disk reads can be served from the OS cache. `--fio` adds a separate direct-I/O test when fio and the filesystem support it. Disk tests create and remove their own temporary file.
+The CPU test measures SHA-256 with one worker and with the available Go worker count. Memory results include the buffer size. The default disk test uses buffered I/O, so sequential reads may be served from the OS cache. Disk tests create and remove their own temporary files.
+
+`--fio` selects the detailed disk suite using installed fio and a filesystem that supports direct I/O. It runs three 1 GiB sequential write/read pairs and reports each round and the successful-round averages. It reports mean completion latency from a separate 4 KiB random read at queue depth 1. The mixed 50/50 random tests report read and write IOPS and bandwidth for 4 KiB, 64 KiB, 512 KiB and 1 MiB. Each mixed test uses one job, a 256 MiB working set, queue depth 64 and 15 seconds. These mixed settings follow Benix V1 rather than the two-job YABS workload.
 
 ## Share reports
 

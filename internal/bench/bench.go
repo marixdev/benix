@@ -310,6 +310,9 @@ func memory(ctx context.Context, available uint64, budget int64) []report.Metric
 
 func disk(ctx context.Context, dir string, size int64, fio bool) []report.Metric {
 	const group = "disk"
+	if fio {
+		return detailedDisk(ctx, dir)
+	}
 	f, err := os.CreateTemp(dir, ".benix-*")
 	if err != nil {
 		return []report.Metric{failure(group, "Temporary file", err)}
@@ -347,9 +350,6 @@ func disk(ctx context.Context, dir string, size int64, fio bool) []report.Metric
 		}
 	}
 	out = append(out, measurement(group, "Sequential read", "B/s", fmt.Sprintf("%d bytes, buffered; may be served from cache", size), float64(size)/time.Since(start).Seconds()))
-	if fio {
-		out = append(out, fioMetric(ctx, f.Name(), size))
-	}
 	return out
 }
 
