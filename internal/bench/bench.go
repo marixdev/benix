@@ -29,6 +29,7 @@ const mib = 1024 * 1024
 type Options struct {
 	Profile, Directory string
 	Network            []string
+	NetworkAuto        bool
 	UseFio             bool
 	Only               string
 	NetworkBytes       int64
@@ -40,7 +41,7 @@ func read(path string) string {
 	return strings.TrimSpace(string(b))
 }
 
-func info() report.System {
+func info(directory string) report.System {
 	s := report.System{OS: runtime.GOOS, Arch: runtime.GOARCH, Kernel: read("/proc/sys/kernel/osrelease"), CPUs: runtime.NumCPU(), Workers: runtime.GOMAXPROCS(0)}
 	for line := range strings.Lines(read("/etc/os-release")) {
 		if v, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
@@ -58,7 +59,53 @@ func info() report.System {
 			s.Memory = n * 1024
 		case "MemAvailable:":
 			s.Available = n * 1024
+		case "SwapTotal:":
+			s.SwapTotal = n * 1024
+		case "SwapFree:":
+			free := n * 1024
+			s.SwapFree = &free
 		}
+	}
+	for line := range strings.Lines(read("/proc/cpuinfo")) {
+		key, value, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(key) {
+		case "model name", "Hardware":
+			if s.CPUModel == "" {
+				s.CPUModel = strings.TrimSpace(value)
+			}
+		case "cpu MHz":
+			if s.Frequency == 0 {
+				s.Frequency, _ = strconv.ParseFloat(strings.TrimSpace(value), 64)
+			}
+		}
+	}
+	if fields := strings.Fields(read("/proc/uptime")); len(fields) > 0 {
+		seconds, _ := strconv.ParseFloat(fields[0], 64)
+		if seconds > 0 {
+			s.Uptime = uint64(seconds)
+		}
+	}
+	if fields := strings.Fields(read("/proc/loadavg")); len(fields) >= 3 {
+		s.LoadAverage = strings.Join(fields[:3], ", ")
+	}
+	if p, err := exec.LookPath("df"); err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		if b, err := exec.CommandContext(ctx, p, "-Pk", "--", directory).Output(); err == nil {
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			if fields := strings.Fields(lines[len(lines)-1]); len(fields) >= 6 {
+				total, totalErr := strconv.ParseUint(fields[1], 10, 64)
+				free, freeErr := strconv.ParseUint(fields[3], 10, 64)
+				if totalErr == nil && freeErr == nil {
+					s.DiskTotal = total * 1024
+					available := free * 1024
+					s.DiskAvailable = &available
+				}
+			}
+		}
+		cancel()
 	}
 	if p, err := exec.LookPath("systemd-detect-virt"); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -95,7 +142,7 @@ func cgroupAvailable(available uint64) uint64 {
 }
 
 func Run(ctx context.Context, version string, o Options) report.Report {
-	r := report.Report{Schema: report.Schema, Version: version, Profile: o.Profile, At: time.Now().UTC(), System: info(), Metrics: []report.Metric{}}
+	r := report.Report{Schema: report.Schema, Version: version, Profile: o.Profile, At: time.Now().UTC(), System: info(o.Directory), Metrics: []report.Metric{}}
 	duration := 350 * time.Millisecond
 	budget := int64(16 * mib)
 	if o.Profile == "full" {
@@ -112,6 +159,16 @@ func Run(ctx context.Context, version string, o Options) report.Report {
 		r.Metrics = append(r.Metrics, disk(ctx, o.Directory, budget, o.UseFio)...)
 	}
 	if o.Only == "" || o.Only == "network" {
+		if o.NetworkAuto && ctx.Err() == nil {
+			r.Network = automaticNetwork(ctx, o.NetworkBytes)
+			for _, point := range r.Network {
+				if point.Error == "" {
+					continue
+				}
+				r.Metrics = append(r.Metrics, failure("network", "Automatic network test", errors.New(point.Error)))
+				break
+			}
+		}
 		for _, target := range o.Network {
 			if ctx.Err() != nil {
 				break
@@ -288,6 +345,10 @@ func disk(ctx context.Context, dir string, size int64, fio bool) []report.Metric
 }
 
 func network(ctx context.Context, target string, limit int64) []report.Metric {
+	return networkWith(ctx, target, limit, &http.Client{CheckRedirect: noRedirect})
+}
+
+func networkWith(ctx context.Context, target string, limit int64, client *http.Client) []report.Metric {
 	const group = "network"
 	parsed, err := url.ParseRequestURI(target)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
@@ -300,7 +361,6 @@ func network(ctx context.Context, target string, limit int64) []report.Metric {
 		return []report.Metric{failure(group, "Download", err)}
 	}
 	req.Header.Set("Accept-Encoding", "identity")
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	begin := time.Now()
 	response, err := client.Do(req)
 	if err != nil {
@@ -322,6 +382,10 @@ func network(ctx context.Context, target string, limit int64) []report.Metric {
 }
 
 func networkUpload(ctx context.Context, target string, limit int64) report.Metric {
+	return networkUploadWith(ctx, target, limit, &http.Client{CheckRedirect: noRedirect}, false)
+}
+
+func networkUploadWith(ctx context.Context, target string, limit int64, client *http.Client, multipart bool) report.Metric {
 	const name = "Upload throughput"
 	dest, err := url.ParseRequestURI(target)
 	if err != nil || dest.Scheme != "https" || dest.Host == "" || dest.User != nil {
@@ -330,14 +394,24 @@ func networkUpload(ctx context.Context, target string, limit int64) report.Metri
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	random := rand.NewChaCha8([32]byte{1, 2, 3})
-	body := &uploadBody{LimitedReader: io.LimitedReader{R: random, N: limit}, done: make(chan struct{})}
+	var stream io.Reader = random
+	size := limit
+	contentType := "application/octet-stream"
+	if multipart {
+		const boundary = "benix-speed-boundary-772fd54"
+		prefix := "--" + boundary + "\r\nContent-Disposition: form-data; name=\"content0\"; filename=\"benix.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+		suffix := "\r\n--" + boundary + "--\r\n"
+		stream = io.MultiReader(strings.NewReader(prefix), io.LimitReader(random, limit), strings.NewReader(suffix))
+		size += int64(len(prefix) + len(suffix))
+		contentType = "multipart/form-data; boundary=" + boundary
+	}
+	body := &uploadBody{LimitedReader: io.LimitedReader{R: stream, N: size}, done: make(chan struct{})}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, body)
 	if err != nil {
 		return failure("network", name, errors.New("invalid upload request"))
 	}
-	req.ContentLength = limit
-	req.Header.Set("Content-Type", "application/octet-stream")
-	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", contentType)
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {

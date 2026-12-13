@@ -10,11 +10,13 @@ import (
 	"errors"
 	"html/template"
 	"io"
+	"io/fs"
 	"math"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,8 +38,9 @@ type pageData struct {
 var validID = regexp.MustCompile("^[a-f0-9]{32}$")
 
 type Server struct {
-	db     *sql.DB
-	origin string
+	frontend fs.FS
+	db       *sql.DB
+	origin   string
 }
 
 type entry struct {
@@ -86,6 +89,7 @@ func (s *Server) Handler(adminKey string) http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /{$}", s.home)
 	m.HandleFunc("GET /r/{id}", s.details)
+	s.registerFrontend(m)
 	m.HandleFunc("GET /sitemap.xml", s.sitemap)
 	m.HandleFunc("GET /api/v2/partners", s.listPartners)
 	m.HandleFunc("PUT /api/v2/partners", s.replacePartners(adminKey))
@@ -98,6 +102,7 @@ func (s *Server) Handler(adminKey string) http.Handler {
 	})
 	m.HandleFunc("POST /api/v2/reports", s.submit)
 	m.HandleFunc("GET /api/v2/reports", s.apiList)
+	m.HandleFunc("GET /api/v2/providers", s.apiProviders)
 	m.HandleFunc("GET /api/v2/reports/{id}", s.apiDetails)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -153,10 +158,21 @@ func randBytes() []byte { b := make([]byte, 16); rand.Read(b); return b }
 
 func validReport(r report.Report) bool {
 	if r.Schema != report.Schema || r.At.IsZero() || len(r.Version) == 0 || len(r.Version) > 40 ||
-		(r.Profile != "quick" && r.Profile != "full") || len(r.Metrics) == 0 || len(r.Metrics) > 96 ||
+		(r.Profile != "quick" && r.Profile != "full") || (len(r.Metrics) == 0 && len(r.Network) == 0) || len(r.Metrics) > 96 || len(r.Network) > 20 ||
+		len(r.System.CPUModel) > 160 || len(r.System.Provider) > 120 || len(r.System.Location) > 120 || len(r.System.LoadAverage) > 64 ||
 		len(r.System.OS) > 160 || len(r.System.Arch) > 32 || len(r.System.Kernel) > 160 || len(r.System.Virtualization) > 64 ||
 		r.System.CPUs < 1 || r.System.Workers < 1 {
 		return false
+	}
+	for _, point := range r.Network {
+		if point.Server == "" || len(point.Server) > 160 || len(point.Location) > 160 || len(point.Error) > 256 {
+			return false
+		}
+		for _, value := range []*float64{point.Download, point.Upload, point.Latency} {
+			if value != nil && (*value < 0 || math.IsNaN(*value) || math.IsInf(*value, 0)) {
+				return false
+			}
+		}
 	}
 	for _, m := range r.Metrics {
 		if len(m.Name) == 0 || len(m.Name) > 120 || len(m.Unit) > 16 ||
@@ -186,7 +202,11 @@ func (s *Server) find(ctx context.Context, id string) (entry, error) {
 }
 
 func (s *Server) recent(ctx context.Context) ([]entry, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,report FROM reports_v2 WHERE unlisted=0 ORDER BY received DESC,id DESC LIMIT 20")
+	return s.recentPage(ctx, 20, 0)
+}
+
+func (s *Server) recentPage(ctx context.Context, limit, offset int) ([]entry, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id,report FROM reports_v2 WHERE unlisted=0 ORDER BY received DESC,id DESC LIMIT ? OFFSET ?", limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +227,18 @@ func (s *Server) recent(ctx context.Context) ([]entry, error) {
 }
 
 func (s *Server) apiList(w http.ResponseWriter, r *http.Request) {
-	items, err := s.recent(r.Context())
+	limit, offset, ok := pageParameters(r)
+	if !ok {
+		http.Error(w, "invalid pagination", http.StatusBadRequest)
+		return
+	}
+	total, err := s.publicCount(r.Context())
+	if err != nil {
+		http.Error(w, "could not count reports", 500)
+		return
+	}
+	w.Header().Set("X-Total-Count", strconv.Itoa(total))
+	items, err := s.recentPage(r.Context(), limit, offset)
 	if err != nil {
 		http.Error(w, "could not load reports", 500)
 		return
@@ -225,6 +256,10 @@ func (s *Server) apiDetails(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
+	if s.frontend != nil {
+		s.frontendIndex(w, r)
+		return
+	}
 	items, err := s.recent(r.Context())
 	if err != nil {
 		http.Error(w, "could not load reports", 500)
@@ -247,6 +282,10 @@ func (s *Server) details(w http.ResponseWriter, r *http.Request) {
 	}
 	if e.Unlisted {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	}
+	if s.frontend != nil {
+		s.frontendIndex(w, r)
+		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page.Execute(w, pageData{Entry: &e})

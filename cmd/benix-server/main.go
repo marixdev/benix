@@ -30,6 +30,9 @@ func serve(listen, path, origin string) error {
 		return err
 	}
 	defer app.Close()
+	if err := app.SetFrontend(os.Getenv("BENIX_FRONTEND_DIR")); err != nil {
+		return err
+	}
 	s := &http.Server{Addr: listen, Handler: app.Handler(os.Getenv("BENIX_ADMIN_KEY")), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()

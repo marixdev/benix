@@ -39,3 +39,21 @@ The server listens on loopback by default. To publish it, terminate TLS at a rev
 The v2 API accepts schema 2 at `POST /api/v2/reports`. `GET /api/v2/reports` lists the latest public reports and `GET /api/v2/reports/{id}` retrieves an individual report. The service starts with a fresh SQLite store and does not import reports from the old MySQL database. The Go website renders reports under `/r/{id}`.
 
 For partner links, set `BENIX_ADMIN_KEY` on the server and replace the ordered list with an authenticated `PUT /api/v2/partners`. Send `Authorization: Bearer <key>` and a JSON array of objects containing `name` and an HTTPS `url`. Sending an empty array removes the links. Read the public list at `GET /api/v2/partners` and the sitemap at `/sitemap.xml`.
+
+## Regional network measurements
+
+Pass `--network-auto` to test a Cloudflare edge and discover additional HTTPS test
+servers in supported regions. The output separates the measurements by endpoint.
+Download and upload are bounded by `--network-mib` (automatic uploads are capped at
+2 MiB per endpoint). Latency is HTTP time to response headers. Discovery failure
+or an unsupported upload is shown as missing data, with errors where available.
+Use `--provider` and `--location` to add labels to a report.
+
+## V1 web frontend
+
+Build the companion `benix-web` frontend with `VITE_BENIX_V2=1` and point
+`BENIX_FRONTEND_DIR` to its `dist` directory when starting `benix-server`.
+The React app, report API and install/download routes can use the same HTTPS
+origin. If serving the preview installer, add the Linux binaries and their
+`SHA256SUMS` to `dist/downloads/` and set the installer download origin for
+the deployment. With no frontend directory, the built-in Go pages are served.

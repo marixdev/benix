@@ -21,6 +21,7 @@ import (
 )
 
 var version = "2.0.0-dev"
+var defaultAPI = "https://benix.app"
 
 type endpoints []string
 
@@ -46,7 +47,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	outFile := flags.String("output", "", "save JSON to a new file")
 	format := flags.Bool("json", false, "write JSON to stdout")
 	showVersion := flags.Bool("version", false, "print version")
-	api := flags.String("api", "https://benix.app", "report API base URL")
+	api := flags.String("api", defaultAPI, "report API base URL")
+	autoNetwork := flags.Bool("network-auto", false, "discover and test public network endpoints")
+	provider := flags.String("provider", "", "provider label to include in the report")
+	location := flags.String("location", "", "server location label to include in the report")
 	budget := flags.Int64("network-mib", 8, "maximum download MiB per endpoint (1–128)")
 	var upload, unlisted, quiet bool
 	flags.BoolVar(&upload, "upload", false, "submit a public report")
@@ -82,13 +86,17 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if *budget < 1 || *budget > 128 || len(targets)+len(uploadTargets) > 20 {
 		return errors.New("set 1–128 MiB and at most 20 network endpoints")
 	}
-	if *only == "network" && len(targets)+len(uploadTargets) == 0 {
-		return errors.New("network benchmark requires at least one --network or --network-upload URL")
+	if *only == "network" && !*autoNetwork && len(targets)+len(uploadTargets) == 0 {
+		return errors.New("network benchmark requires --network-auto or at least one network URL")
 	}
 	if unlisted && !upload {
 		return errors.New("--private requires --upload")
 	}
-	r := bench.Run(ctx, version, bench.Options{Profile: *profile, Directory: *dir, Network: targets, Upload: uploadTargets, UseFio: *fio, Only: *only, NetworkBytes: *budget * 1024 * 1024})
+	if len(*provider) > 120 || len(*location) > 120 {
+		return errors.New("provider and location labels must be at most 120 bytes")
+	}
+	r := bench.Run(ctx, version, bench.Options{NetworkAuto: *autoNetwork, Profile: *profile, Directory: *dir, Network: targets, Upload: uploadTargets, UseFio: *fio, Only: *only, NetworkBytes: *budget * 1024 * 1024})
+	r.System.Provider, r.System.Location = strings.TrimSpace(*provider), strings.TrimSpace(*location)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -109,6 +117,13 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		}
 	} else if !quiet {
 		fmt.Fprintf(out, "Benix %s · %s\n%s · %s · %d workers\n", version, r.Profile, r.System.OS, r.System.Arch, r.System.Workers)
+		for _, point := range r.Network {
+			fmt.Fprintf(out, "%-8s %s %s · download %s · upload %s · latency %s", "network", point.Server, point.Location, rateText(point.Download), rateText(point.Upload), latencyText(point.Latency))
+			if point.Error != "" {
+				fmt.Fprintf(out, " · %s", point.Error)
+			}
+			fmt.Fprintln(out)
+		}
 		for _, m := range r.Metrics {
 			if m.Error != "" {
 				fmt.Fprintf(out, "%-8s %-26s  %s\n", m.Group, m.Name, m.Error)
@@ -125,6 +140,20 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		fmt.Fprintln(errOut, link)
 	}
 	return nil
+}
+
+func rateText(rate *float64) string {
+	if rate == nil {
+		return "—"
+	}
+	return fmt.Sprintf("%.2f Mbps", *rate*8/1e6)
+}
+
+func latencyText(ms *float64) string {
+	if ms == nil {
+		return "—"
+	}
+	return fmt.Sprintf("%.2f ms", *ms)
 }
 
 func submit(ctx context.Context, base string, r report.Report, unlisted bool) (string, error) {
