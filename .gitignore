@@ -1,8 +1,3 @@
 node_modules
 dist
-/benix
-
-/benix-server
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
+benix

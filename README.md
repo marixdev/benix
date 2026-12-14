@@ -1,41 +1,198 @@
-# Benix 2.0
+# Benix
 
-Benix benchmarks the CPU, memory, storage and network of a Linux VPS. The CLI runs as a regular user. The optional Go server provides an API and a website for sharing results.
+<p align="center">
+  <img src="https://benix.app/icon.png" alt="Benix Logo" width="120" />
+</p>
 
-## Build and run
+<p align="center">
+  <strong>One Command. Full Insights.</strong>
+</p>
 
-Use Go 1.25 or newer.
+<p align="center">
+  A comprehensive VPS benchmarking tool that tests CPU, memory, disk, and network performance.
+</p>
 
-```sh
-CGO_ENABLED=0 go build -o dist/benix ./cmd/benix
-CGO_ENABLED=0 go build -o dist/benix-server ./cmd/benix-server
-./dist/benix
-./dist/benix --profile full --disk-dir /path/to/volume --output results.json
-./dist/benix --only cpu --json
+<p align="center">
+  <a href="https://benix.app">Website</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#usage">Usage</a> •
+  <a href="#features">Features</a> •
+  <a href="#license">License</a>
+</p>
+
+---
+
+## Features
+
+- 🖥️ **System Information** - OS, kernel, CPU, memory, disk, virtualization detection
+- ⚡ **CPU Benchmark** - Single & multi-threaded performance, AES-NI, SHA256 throughput
+- 🧠 **Memory Benchmark** - Read/write/copy bandwidth, latency measurement
+- 💾 **Disk Benchmark** - Sequential read/write, I/O latency, random IOPS (with fio)
+- 🌐 **Network Speed** - Multi-server speed tests across 20+ global locations
+- 📤 **Upload Results** - Share your benchmark at benix.app
+- 🔒 **Private Mode** - Upload without exposing detailed results publicly
+
+## Installation
+
+### Quick Install (Recommended)
+
+```bash
+# Download binary
+curl -fsSL https://benix.app/benix -o benix
+
+# Make executable
+chmod +x benix
+
+# Run
+./benix
 ```
 
-The default run performs the CPU, memory and disk benchmarks and prints its results locally. Use `--network` with one or more HTTPS download URLs to add network measurements. Configure the points you want to compare and use identical URLs and download limits across runs.
+Or one-liner:
 
-```sh
-./dist/benix --only network --network https://example.com/test-file.bin --network-mib 8
-./dist/benix --only disk --fio --disk-dir /path/to/volume
+```bash
+curl -fsSL https://benix.app/benix -o benix && chmod +x benix && ./benix
 ```
 
-The CPU test measures SHA-256 with one worker and with the available Go worker count. Memory results include the buffer size. Sequential disk reads can be served from the OS cache. `--fio` adds a separate direct-I/O test when fio and the filesystem support it. Disk tests create and remove their own temporary file.
+### Install to PATH (Optional)
 
-## Share reports
-
-```sh
-mkdir -m 700 benix-state
-./dist/benix-server --db benix-state/benix-v2.sqlite
-./dist/benix --api http://127.0.0.1:3001 --upload
-./dist/benix --api http://127.0.0.1:3001 --upload --private
+```bash
+sudo mv benix /usr/local/bin/
+benix
 ```
 
-The server listens on loopback by default. To publish it, terminate TLS at a reverse proxy and pass the final website URL as `--origin`. Apply request-rate limits at the proxy for the report submission route. In production, set `--origin https://benix.app` and route the website and `/api/v2/` through the same HTTPS virtual host to this process. The CLI defaults to `https://benix.app`. Use `--api` to select a different deployment.
+### Build from Source
 
-`--upload` shares a report publicly. With `--private`, the report is unlisted and anyone with its URL can read it. A locally stored report requires no server.
+Requires [Bun](https://bun.sh) v1.0+
 
-The v2 API accepts schema 2 at `POST /api/v2/reports`. `GET /api/v2/reports` lists the latest public reports and `GET /api/v2/reports/{id}` retrieves an individual report. The service starts with a fresh SQLite store and does not import reports from the old MySQL database. The Go website renders reports under `/r/{id}`.
+```bash
+git clone https://github.com/benixapp/benix.git
+cd benix
+bun install
+bun build src/index.ts --compile --outfile benix
+./benix
+```
 
-For partner links, set `BENIX_ADMIN_KEY` on the server and replace the ordered list with an authenticated `PUT /api/v2/partners`. Send `Authorization: Bearer <key>` and a JSON array of objects containing `name` and an HTTPS `url`. Sending an empty array removes the links. Read the public list at `GET /api/v2/partners` and the sitemap at `/sitemap.xml`.
+## Usage
+
+```bash
+# Run full benchmark
+benix
+
+# Run and upload results to benix.app
+benix -u
+
+# Upload as private (only basic info visible)
+benix -u -p
+
+# Test fewer servers (faster)
+benix --servers 4
+
+# Quiet mode (minimal output)
+benix -q
+```
+
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `-u, --upload` | Upload results to benix.app |
+| `-p, --private` | Mark results as private (only basic info visible) |
+| `-q, --quiet` | Quiet mode (minimal output) |
+| `--skip-fio` | Skip fio random IOPS test |
+| `--servers <num>` | Number of speed test servers (default: 20) |
+| `-h, --help` | Show help message |
+| `-v, --version` | Show version |
+
+## Sample Output
+
+```
+   ██████╗ ███████╗███╗   ██╗██╗██╗  ██╗
+   ██╔══██╗██╔════╝████╗  ██║██║╚██╗██╔╝
+   ██████╔╝█████╗  ██╔██╗ ██║██║ ╚███╔╝
+   ██╔══██╗██╔══╝  ██║╚██╗██║██║ ██╔██╗
+   ██████╔╝███████╗██║ ╚████║██║██╔╝ ██╗
+   ╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  System Information
+└────────────────────────────────────────────────────────────────────────────────┘
+  OS              Debian GNU/Linux 13
+  CPU Model       AMD Ryzen 5 5600H (AES-NI)
+  CPU Cores       12 @ 3.39 GHz
+  Memory          7.15 GB
+  Virtualization  KVM
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  CPU Benchmark
+└────────────────────────────────────────────────────────────────────────────────┘
+  Single-thread   630 ops/s
+  Multi-thread    7,560 ops/s (12 threads)
+  AES-256-GCM     4.98 GB/s
+  SHA256          2.12 GB/s
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  Memory Benchmark
+└────────────────────────────────────────────────────────────────────────────────┘
+  Read            1.16 GB/s
+  Write           1.37 GB/s
+  Copy            6.00 GB/s
+  Latency         90.7 ns
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  Disk Performance
+└────────────────────────────────────────────────────────────────────────────────┘
+  Sequential Write  2.2 GB/s
+  Sequential Read   10.1 GB/s
+
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  Network Speed
+└────────────────────────────────────────────────────────────────────────────────┘
+  Server                Location           Download      Upload    Latency
+  ──────────────────────────────────────────────────────────────────────
+  FPT Telecom           Vietnam         ↓  236 Mbps ↑   20 Mbps   15.60 ms
+  SIMBA Telecom         Singapore       ↓  117 Mbps ↑   11 Mbps   42.00 ms
+  ...
+
+════════════════════════════════════════════════════════════════════════════════
+  ✓ Benchmark completed in 4m 11s
+════════════════════════════════════════════════════════════════════════════════
+```
+
+## Requirements
+
+- **OS**: Linux (x64, arm64)
+- **Optional**: `fio` for random IOPS testing, `ioping` for I/O latency
+
+Install optional dependencies:
+
+```bash
+# Debian/Ubuntu
+sudo apt install fio ioping
+
+# RHEL/CentOS/Fedora
+sudo dnf install fio ioping
+
+# Arch Linux
+sudo pacman -S fio ioping
+```
+
+## Privacy
+
+- **Public mode** (default): Full benchmark results visible at benix.app
+- **Private mode** (`-p`): Only basic info (provider, OS, virtualization) shown publicly
+
+No personal data is collected. Results can be deleted upon request.
+
+## Related Projects
+
+- [Marix](https://github.com/marixdev/marix) - Zero-Knowledge SSH Client with built-in Benix integration
+
+## License
+
+This project is licensed under the [GNU General Public License v3.0](LICENSE).
+
+---
+
+<p align="center">
+  Made with ❤️ by <a href="https://marix.dev">Marix SSH client</a>
+</p>
