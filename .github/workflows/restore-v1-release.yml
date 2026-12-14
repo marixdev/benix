@@ -1,0 +1,24 @@
+name: Restore Benix V1 release
+on:
+  push:
+    branches: [ops/restore-v1]
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Withdraw V2 releases and restore V1 as latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          v1=$(gh api "$api/tags/1.0.1" --jq .id)
+          for tag in v2.0.0 v2.0.1; do
+            id=$(gh api "$api/tags/$tag" --jq .id)
+            gh api -X PATCH "$api/$id" -F draft=true --jq '{tag_name,draft}'
+          done
+          gh api -X PATCH "$api/$v1" -f make_latest=true --jq .tag_name
+          test "$(gh api "$api/latest" --jq .tag_name)" = 1.0.1
